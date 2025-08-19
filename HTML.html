@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Premium Wingo Predictor</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background: #000010;
+      font-family: Arial, sans-serif;
+      color: cyan;
+      text-align: center;
+    }
+
+    .container {
+      margin: 50px auto;
+      padding: 20px;
+      max-width: 450px;
+      background: rgba(0, 5, 20, 0.8);
+      border-radius: 15px;
+      box-shadow: 0 0 25px cyan;
+    }
+
+    .info-box {
+      margin-bottom: 20px;
+    }
+
+    .predicted-number {
+      font-size: 28px;
+      font-weight: bold;
+      color: cyan;
+      text-shadow: 0 0 12px cyan;
+    }
+
+    .history-box {
+      background: rgba(0, 15, 40, 0.8);
+      border-radius: 12px;
+      padding: 15px;
+      margin-top: 20px;
+      box-shadow: 0 0 15px #00ffff;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      color: white;
+    }
+
+    th, td {
+      padding: 8px;
+      border-bottom: 1px solid #00ffff33;
+    }
+
+    th {
+      color: #00ffff;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="info-box">
+      <p>Period: <span id="period"></span></p>
+      <p>Timer: <span id="timer">00:00</span></p>
+    </div>
+    <div class="predicted-number">
+      Prediction: <span id="prediction"></span>
+    </div>
+    <div class="history-box">
+      <h3>History</h3>
+      <table>
+        <thead>
+          <tr>
+            <th>Period</th>
+            <th>Prediction</th>
+          </tr>
+        </thead>
+        <tbody id="history"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const predictionChoices = {
+      "BIG [5, 7]": "SMALL [2, 4]",
+      "BIG [8, 9]": "SMALL [0, 1]",
+      "SMALL [2, 4]": "BIG [5, 7]",
+      "SMALL [0, 1]": "BIG [8, 9]"
+    };
+
+    const recentHistory = [];
+
+    function weightedChoice(options, weights) {
+      const total = weights.reduce((a, b) => a + b, 0);
+      const rand = Math.random() * total;
+      let sum = 0;
+      for (let i = 0; i < options.length; i++) {
+        sum += weights[i];
+        if (rand < sum) return options[i];
+      }
+    }
+
+    function smartPremiumPrediction(lastThreeDigits, history) {
+      let weights = [30, 30, 20, 20];
+      const options = Object.keys(predictionChoices);
+      const sum = lastThreeDigits.reduce((a, b) => a + parseInt(b), 0);
+      const isRepeat = new Set(lastThreeDigits).size < 3;
+      const isMirror = lastThreeDigits[0] === lastThreeDigits[2];
+
+      if (history.length >= 5) {
+        const last = history.slice(-5);
+        const big = last.filter(r => r.includes("BIG")).length;
+        const small = last.filter(r => r.includes("SMALL")).length;
+        if (big >= 4) weights = [10, 10, 40, 40];
+        else if (small >= 4) weights = [40, 40, 10, 10];
+      }
+
+      if (sum >= 20) weights[0] += 10;
+      if (sum <= 10) weights[2] += 10;
+
+      let pred = weightedChoice(options, weights);
+      if (isRepeat || isMirror || sum === 15) {
+        pred = predictionChoices[pred];
+      }
+
+      return pred;
+    }
+
+    function getCurrentPeriod() {
+      const now = new Date();
+      const minutes = now.getUTCHours() * 60 + now.getUTCMinutes();
+      const period = `${now.getUTCFullYear()}${String(now.getUTCMonth() + 1).padStart(2, '0')}${String(now.getUTCDate()).padStart(2, '0')}1000${10001 + minutes}`;
+      const lastThree = period.slice(-3).split('');
+      return { period, lastThree };
+    }
+
+    function updatePrediction() {
+      const { period, lastThree } = getCurrentPeriod();
+      const prediction = smartPremiumPrediction(lastThree, recentHistory);
+      document.getElementById("period").textContent = period;
+      document.getElementById("prediction").textContent = prediction;
+
+      // Update history
+      recentHistory.push(prediction);
+      const historyEl = document.getElementById("history");
+      const row = `<tr><td>${period}</td><td>${prediction}</td></tr>`;
+      historyEl.innerHTML = row + historyEl.innerHTML;
+
+      if (historyEl.rows.length > 10) {
+        historyEl.deleteRow(-1);
+      }
+    }
+
+    function startClock() {
+      setInterval(() => {
+        const now = new Date();
+        const sec = String(60 - now.getSeconds()).padStart(2, '0');
+        document.getElementById("timer").textContent = `00:${sec}`;
+      }, 1000);
+    }
+
+    window.onload = () => {
+      updatePrediction();
+      setInterval(updatePrediction, 60000);
+      startClock();
+    };
+  </script>
+</body>
+</html>
